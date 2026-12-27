@@ -1,0 +1,95 @@
+{
+  "name": "inertia-dirty-fields",
+  "version": "0.1.0",
+  "description": "See which fields of an Inertia.js form have changed, and send only those. For Vue and React.",
+  "keywords": [
+    "inertia",
+    "inertiajs",
+    "useform",
+    "form",
+    "dirty",
+    "dirty-fields",
+    "vue",
+    "react",
+    "laravel"
+  ],
+  "license": "MIT",
+  "author": "DarkPixel (https://dark-pixel.com)",
+  "homepage": "https://github.com/bydarkpixel/inertia-dirty-fields#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bydarkpixel/inertia-dirty-fields.git"
+  },
+  "bugs": "https://github.com/bydarkpixel/inertia-dirty-fields/issues",
+  "type": "module",
+  "exports": {
+    "./vue": {
+      "types": "./src/vue.d.ts",
+      "default": "./src/vue.js"
+    },
+    "./react": {
+      "types": "./src/react.d.ts",
+      "default": "./src/react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "types": "tsc -p test/types",
+    "lint": "eslint . && prettier --check .",
+    "format": "eslint --fix . && prettier --write .",
+    "demo": "vite --config demo/vite.config.js"
+  },
+  "dependencies": {
+    "es-toolkit": "^1.33.0"
+  },
+  "peerDependencies": {
+    "@inertiajs/core": "^2.3.2 || ^3.0.0",
+    "@inertiajs/react": "^2.3.2 || ^3.0.0",
+    "@inertiajs/vue3": "^2.3.2 || ^3.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "vue": "^3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@inertiajs/core": {
+      "optional": true
+    },
+    "@inertiajs/react": {
+      "optional": true
+    },
+    "@inertiajs/vue3": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@inertiajs/core": "^3.12.0",
+    "@inertiajs/react": "^3.12.0",
+    "@inertiajs/vue3": "^3.12.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vue": "^3.5.48"
+  }
+}
