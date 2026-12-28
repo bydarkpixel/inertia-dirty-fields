@@ -1,9 +1,11 @@
 import { useForm as useInertiaForm } from '@inertiajs/vue3';
-import { cloneDeep } from 'es-toolkit';
+import { isEqual } from 'es-toolkit';
 import { computed, shallowRef } from 'vue';
 import {
-    addSuccessCallback,
+    addSuccessCallbacks,
     changeDefaults,
+    copyData,
+    findDefaultsAfterSuccess,
     findDirtyFields,
     hasDirty,
     pickDirty,
@@ -18,10 +20,12 @@ export function useForm(...args) {
     let resolvedData;
     let defaultsCalled = false;
 
+    const hasDataFunction = typeof args.at(-1) === 'function';
+
     const form = useInertiaForm(
         ...replaceDataArgument(args, (data) => {
             if (typeof data !== 'function') {
-                resolvedData = cloneDeep(data);
+                resolvedData = copyData(data);
 
                 return data;
             }
@@ -37,14 +41,14 @@ export function useForm(...args) {
     warnAboutReservedNames(form);
 
     // A remembered form can start with other values than its defaults.
-    const defaults = shallowRef(form.isDirty ? cloneDeep(resolvedData) : cloneDeep(form.data()));
+    const defaults = shallowRef(form.isDirty ? copyData(resolvedData) : copyData(form.data()));
 
     const { defaults: setDefaults, reset, submit } = form;
 
     form.defaults = (...change) => {
         setDefaults.apply(form, change);
 
-        defaults.value = change[0] === undefined ? cloneDeep(form.data()) : changeDefaults(defaults.value, ...change);
+        defaults.value = change[0] === undefined ? copyData(form.data()) : changeDefaults(defaults.value, ...change);
         defaultsCalled = true;
 
         return form;
@@ -62,17 +66,34 @@ export function useForm(...args) {
     };
 
     form.submit = (...submitArgs) => {
+        const sent = copyData(form.data());
+        let received;
+
         defaultsCalled = false;
 
         return submit.apply(
             form,
-            addSuccessCallback(submitArgs, () => {
-                if (!defaultsCalled) {
-                    defaults.value = cloneDeep(form.data());
-                }
+            addSuccessCallbacks(submitArgs, {
+                beforeSuccess: () => (received = copyData(form.data())),
+                afterSuccess: () => {
+                    if (!defaultsCalled) {
+                        updateDefaultsAfterSuccess(sent, received);
+                    }
+                },
             }),
         );
     };
+
+    function updateDefaultsAfterSuccess(sent, received) {
+        const current = copyData(form.data());
+
+        defaults.value = findDefaultsAfterSuccess({ sent, received, current });
+
+        // Inertia does not allow new defaults for a form whose data comes from a function.
+        if (!isEqual(defaults.value, current) && !hasDataFunction) {
+            setDefaults.call(form, copyData(defaults.value));
+        }
+    }
 
     const dirtyFields = computed(() => findDirtyFields(form.data(), defaults.value));
 
