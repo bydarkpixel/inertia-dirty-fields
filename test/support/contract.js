@@ -171,6 +171,90 @@ export function testForm(adapter, { createForm, rememberedState }) {
             assert.deepEqual({ ...server.last.data }, { email: 'grace@example.com' });
         });
 
+        describe('an edit made while the request is running', () => {
+            async function editDuringRequest(options) {
+                const context = await createForm(user());
+
+                await context.run(() => context.set('name', 'Grace'));
+                await context.run(() => context.form.patch('/users/1', options?.(context)));
+                await context.run(() => context.set('name', 'Grace Hopper'));
+                await context.run(() => context.set('address.city', 'Paris'));
+                await context.run(() => server.succeed());
+
+                return context;
+            }
+
+            test('stays dirty and is sent the next time', async () => {
+                const context = await editDuringRequest();
+
+                assert.equal(context.data().name, 'Grace Hopper');
+                assert.deepEqual(context.form.getDirty(), {
+                    name: 'Grace Hopper',
+                    address: { city: 'Paris', zip: 'N1' },
+                });
+                assert.equal(context.form.isDirty, true);
+
+                await context.run(() => context.form.transform(context.form.getDirty));
+                await context.run(() => context.form.patch('/users/1'));
+                assert.deepEqual(Object.keys(server.last.data), ['name', 'address']);
+
+                await context.run(() => server.succeed());
+                assert.equal(context.form.hasDirty(), false);
+                assert.equal(context.form.isDirty, false);
+            });
+
+            test('is compared with the saved value, also by reset()', async () => {
+                const context = await editDuringRequest();
+
+                await context.run(() => context.form.reset());
+                assert.equal(context.data().name, 'Grace');
+                assert.equal(context.data().address.city, 'London');
+                assert.equal(context.form.hasDirty(), false);
+            });
+
+            test('is gone after reset() in onSuccess', async () => {
+                const context = await editDuringRequest((form) => ({ onSuccess: () => form.form.reset() }));
+
+                assert.equal(context.data().name, 'Ada');
+                assert.equal(context.form.hasDirty(), false);
+                assert.equal(context.form.isDirty, false);
+            });
+
+            test('gives way to defaults set in onSuccess', async () => {
+                const context = await editDuringRequest((form) => ({
+                    onSuccess: () => form.setDefaults('email', 'new@example.com'),
+                }));
+
+                assert.deepEqual(Object.keys(context.form.getDirty()), ['name', 'email', 'address']);
+                await context.run(() => context.form.reset('name'));
+                assert.equal(context.data().name, 'Ada');
+            });
+
+            test('stays dirty when the data comes from a function', async () => {
+                const context = await createForm(() => user());
+
+                await context.run(() => context.form.patch('/users/1'));
+                await context.run(() => context.set('name', 'Grace'));
+                await context.run(() => server.succeed());
+
+                assert.deepEqual(context.form.getDirty(), { name: 'Grace' });
+            });
+        });
+
+        test('a file is clean after a successful request, another file is dirty', async () => {
+            const context = await createForm({ photo: null, files: [] });
+            const photo = new File(['x'], 'x.png');
+
+            await context.run(() => context.set('photo', photo));
+            await context.run(() => context.set('files', [photo]));
+            await context.run(() => context.form.post('/photos'));
+            await context.run(() => server.succeed());
+            assert.equal(context.form.hasDirty(), false);
+
+            await context.run(() => context.set('photo', new File(['y'], 'x.png')));
+            assert.equal(context.form.hasDirty('photo'), true);
+        });
+
         test('fields stay dirty after a failed request', async () => {
             const context = await createForm(user());
 

@@ -1,5 +1,10 @@
-import { cloneDeep, isEqual } from 'es-toolkit';
+import { cloneDeepWith, isEqual } from 'es-toolkit';
 import { get, has, set } from 'es-toolkit/compat';
+
+/** A copy of a file is never equal to the file itself, so files are kept as they are. */
+export function copyData(data) {
+    return cloneDeepWith(data, (value) => (value instanceof Blob ? value : undefined));
+}
 
 export function findDirtyFields(data, defaults) {
     const fields = Object.keys({ ...defaults, ...data });
@@ -24,21 +29,21 @@ export function hasDirty(data, defaults, fields) {
 /** Repeats what Inertia does for `defaults(field, value)` and `defaults(fields)`. */
 export function changeDefaults(defaults, fieldOrFields, value) {
     if (typeof fieldOrFields === 'string') {
-        return set(cloneDeep(defaults), fieldOrFields, value);
+        return set(copyData(defaults), fieldOrFields, value);
     }
 
-    return Object.assign(cloneDeep(defaults), fieldOrFields);
+    return Object.assign(copyData(defaults), fieldOrFields);
 }
 
 /** Repeats what Inertia does on `reset()` when the form data comes from a function. */
 export function refreshDefaults(defaults, freshData, fields) {
     if (fields.length === 0) {
-        return cloneDeep(freshData);
+        return copyData(freshData);
     }
 
     return fields
         .filter((field) => has(freshData, field))
-        .reduce((refreshed, field) => set(refreshed, field, cloneDeep(get(freshData, field))), cloneDeep(defaults));
+        .reduce((refreshed, field) => set(refreshed, field, copyData(get(freshData, field))), copyData(defaults));
 }
 
 /** The data is always the last argument of `useForm()`. */
@@ -47,10 +52,20 @@ export function replaceDataArgument(args, replace) {
 }
 
 /**
- * Inertia takes the current data as the new defaults after a successful request, unless the
- * defaults were set by hand in the meantime. `afterSuccess` runs at that same moment.
+ * Inertia takes the current data as the new defaults after a successful request, also what was typed
+ * while the request was running. The server does not have these edits, so for them the sent value is
+ * the new default. A field that `onSuccess` changed again, for example with `reset()`, is not an edit.
  */
-export function addSuccessCallback(args, afterSuccess) {
+export function findDefaultsAfterSuccess({ sent, received, current }) {
+    const isLaterEdit = (field) => !isEqual(received[field], sent[field]) && isEqual(current[field], received[field]);
+
+    return Object.fromEntries(
+        Object.entries(current).map(([field, value]) => [field, isLaterEdit(field) ? sent[field] : value]),
+    );
+}
+
+/** Both callbacks run before Inertia updates its own defaults. */
+export function addSuccessCallbacks(args, { beforeSuccess, afterSuccess }) {
     const position = findOptionsPosition(args);
     const options = args[position] ?? {};
     const newArgs = [...args];
@@ -58,6 +73,8 @@ export function addSuccessCallback(args, afterSuccess) {
     newArgs[position] = {
         ...options,
         onSuccess: async (page) => {
+            beforeSuccess();
+
             const result = await options.onSuccess?.(page);
 
             afterSuccess();

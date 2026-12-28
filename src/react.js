@@ -1,9 +1,11 @@
 import { router, useForm as useInertiaForm } from '@inertiajs/react';
-import { cloneDeep } from 'es-toolkit';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { isEqual } from 'es-toolkit';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    addSuccessCallback,
+    addSuccessCallbacks,
     changeDefaults,
+    copyData,
+    findDefaultsAfterSuccess,
     findDirtyFields,
     hasDirty,
     pickDirty,
@@ -34,9 +36,10 @@ export function useForm(...args) {
         }),
     );
 
-    const [defaults, setDefaultsState] = useState(() => cloneDeep(resolvedData.current ?? form.data));
+    const [defaults, setDefaultsState] = useState(() => copyData(resolvedData.current ?? form.data));
     const defaultsRef = useRef(defaults);
     const defaultsCalled = useRef(false);
+    const hasDataFunction = typeof args.at(-1) === 'function';
 
     const { data, setData, setDefaults, reset, submit, clearErrors } = form;
 
@@ -49,11 +52,50 @@ export function useForm(...args) {
     // Inertia gives its newest data, also before the next render, only to a callback of `setData()`.
     const takeDataAsDefaults = useCallback(() => {
         setData((currentData) => {
-            updateDefaults(cloneDeep(currentData));
+            updateDefaults(copyData(currentData));
 
             return currentData;
         });
     }, [setData, updateDefaults]);
+
+    const renderedData = useRef(data);
+
+    useEffect(() => {
+        renderedData.current = data;
+    });
+
+    // Inertia 2 calls back later, in the next render. Then the data of the last render has to do.
+    const readData = useCallback(() => {
+        let newestData = renderedData.current;
+
+        setData((currentData) => {
+            newestData = currentData;
+
+            return currentData;
+        });
+
+        return newestData;
+    }, [setData]);
+
+    const keepLaterEdits = useCallback(
+        (sent, received) => {
+            // Inertia does not allow new defaults for a form whose data comes from a function.
+            const setInertiaDefaults = hasDataFunction ? () => {} : setDefaults;
+
+            // Without this call Inertia takes the current data as its defaults.
+            setInertiaDefaults(copyData(sent));
+
+            setData((current) => {
+                const newDefaults = copyData(findDefaultsAfterSuccess({ sent, received, current }));
+
+                updateDefaults(newDefaults);
+                setInertiaDefaults(copyData(newDefaults));
+
+                return current;
+            });
+        },
+        [hasDataFunction, setData, setDefaults, updateDefaults],
+    );
 
     const trackedSetDefaults = useCallback(
         (...change) => {
@@ -85,17 +127,31 @@ export function useForm(...args) {
 
     const trackedSubmit = useCallback(
         (...submitArgs) => {
+            const sent = readData();
+            let received;
+
             defaultsCalled.current = false;
 
             return submit(
-                ...addSuccessCallback(submitArgs, () => {
-                    if (!defaultsCalled.current) {
-                        takeDataAsDefaults();
-                    }
+                ...addSuccessCallbacks(submitArgs, {
+                    beforeSuccess: () => (received = readData()),
+                    afterSuccess: () => {
+                        if (defaultsCalled.current) {
+                            return;
+                        }
+
+                        if (isEqual(received, sent)) {
+                            takeDataAsDefaults();
+
+                            return;
+                        }
+
+                        keepLaterEdits(sent, received);
+                    },
                 }),
             );
         },
-        [submit, takeDataAsDefaults],
+        [submit, readData, takeDataAsDefaults, keepLaterEdits],
     );
 
     const trackedMethods = useMemo(

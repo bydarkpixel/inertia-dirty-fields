@@ -111,6 +111,9 @@ A field is dirty while its value is different from the default. Type the old val
 ## Good to know
 
 - `getDirty()` works with whole top-level fields. If `address.city` has changed, you get the complete `address`.
+- What the user types while a save is running stays dirty after it, and `reset()` goes back to the saved values. Inertia alone counts such an edit as saved.
+- If the data comes from a function (`useForm(() => ({ ... }))`), Inertia does not accept new defaults. After an edit during a save, `dirtyFields`, `hasDirty()` and `getDirty()` are still right there, but Inertia's own `isDirty` can be `false`.
+- A file that stays in the form after a save can be sent again with the next change, because Inertia copies files. Empty the field with `onSuccess: () => form.reset('photo')`.
 - With Precognition, `form.transform(form.getDirty)` also applies to the validation requests, so the server sees only the changed fields there.
 - In Vue, do not name your own fields `dirtyFields`, `hasDirty` or `getDirty`. TypeScript and the console warn you.
 - The `<Form>` component, `useHttp()` and Svelte are not supported.
