@@ -15,7 +15,7 @@ It is the same Inertia form with three additions, so your forms keep working as 
 ## Install
 
 ```sh
-npm install github:bydarkpixel/inertia-dirty-fields
+npm install github:bydarkpixel/inertia-dirty-fields#v0.1.1
 ```
 
 You need Inertia 2.3.2 or newer (3.x works too), with Vue 3 or React 18+.
@@ -127,6 +127,10 @@ cd inertia-dirty-fields && npm install && npm run demo
 ```
 
 Then open `http://127.0.0.1:4174/vue` or `/react`.
+
+## Help
+
+Questions and bugs: [open an issue](https://github.com/bydarkpixel/inertia-dirty-fields/issues). If you want somebody to set this up for you, write to [DarkPixel](https://dark-pixel.com).
 
 ## License
 

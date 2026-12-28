@@ -1,6 +1,6 @@
 {
   "name": "inertia-dirty-fields",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See which fields of an Inertia.js form have changed, and send only those. For Vue and React.",
   "keywords": [
     "inertia",
